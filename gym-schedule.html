@@ -781,6 +781,11 @@
     .result-draw .fight-result-text { color: var(--warning); }
     .fight-fighter-name-wrap { display: flex; align-items: center; }
   
+    /* 試合の種別バッジ */
+    .fight-cat-badge { display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 2px 9px; border-radius: 4px; margin-right: 6px; white-space: nowrap; }
+    .fight-cat-badge.cat-event { background: rgba(0,151,167,0.12); color: var(--primary-dark); }
+    .fight-cat-badge.cat-spar  { background: rgba(94,53,177,0.1);  color: #5e35b1; }
+
     /* ===== 年別 総合成績 ===== */
     .fy-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
     .fy-tab { background: #fff; border: 1.5px solid var(--border); border-radius: 20px; padding: 6px 15px; font-family: 'Noto Sans JP', sans-serif; font-size: 0.82rem; font-weight: 600; color: var(--text-light); cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; }
@@ -806,6 +811,17 @@
     .fy-empty { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 32px 20px; text-align: center; color: var(--text-light); font-size: 0.86rem; margin-bottom: 16px; }
     /* 選手別 */
     .fy-players { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 28px; }
+    /* 開閉ヘッダー */
+    .fy-pt { display: flex; align-items: center; gap: 8px; padding: 13px 16px; cursor: pointer; user-select: none; font-size: 0.86rem; font-weight: 700; color: var(--text); }
+    .fy-pt:hover { background: #fafafa; }
+    .fy-pt-label i { color: var(--primary); margin-right: 7px; font-size: 0.82rem; }
+    .fy-pt-cnt { flex: 1; font-size: 0.76rem; font-weight: 400; color: var(--text-light); }
+    .fy-pt-chev { color: var(--text-light); font-size: 0.8rem; transition: transform 0.2s; transform: rotate(-90deg); }
+    .fy-pt-chev.open { transform: rotate(0deg); }
+    .fy-pbody { border-top: 1px solid var(--border); }
+    /* 会員には見えない旨の注意書き */
+    .fy-note { display: flex; align-items: flex-start; gap: 7px; background: rgba(0,151,167,0.06); border: 1px solid rgba(0,151,167,0.2); border-radius: 8px; padding: 9px 12px; font-size: 0.78rem; color: var(--text-light); line-height: 1.6; margin-bottom: 10px; }
+    .fy-note i { color: var(--primary); margin-top: 3px; }
     .fy-ph { display: flex; align-items: center; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--border); font-size: 0.74rem; color: var(--text-light); font-weight: 700; }
     .fy-pr { display: flex; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--border); font-size: 0.86rem; }
     .fy-pr:last-child { border-bottom: none; }
@@ -1568,6 +1584,7 @@
 
       <!-- 年別 総合成績 -->
       <div class="fight-section-title"><i class="fas fa-chart-simple" style="margin-right:6px;"></i>年別 総合成績</div>
+      <div class="fy-tabs" id="fight-cat-tabs"></div>
       <div class="fy-tabs" id="fight-year-tabs"></div>
       <div id="fight-year-summary"></div>
       <div id="fight-year-players"></div>
@@ -1589,6 +1606,10 @@
           <div class="form-group">
             <label class="form-label">試合日 <span style="color:var(--danger);">*</span></label>
             <input class="form-ctrl" id="fight-date" type="date" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">種別 <span style="color:var(--danger);">*</span></label>
+            <select class="form-ctrl" id="fight-category"><option>大会</option><option>プチスパー</option></select>
           </div>
         </div>
         <div class="fight-section-title" style="margin-bottom:10px;"><i class="fas fa-user" style="margin-right:6px;"></i>出場選手</div>
@@ -5136,6 +5157,24 @@ function _isMvpColumnError(status, text) {
   return status === 400 && /mvp_name|mvp_reason/.test(text || '');
 }
 
+// ===== 試合の種別 =====
+// category 列が未追加（supabase/match_category.sql 未適用）の環境でも動くよう、
+// 保存時は列エラーを拾って種別なしで再送する。
+const FIGHT_CATEGORIES = ['大会', 'プチスパー'];
+const FIGHT_CAT_DEFAULT = '大会';
+
+function _isCategoryColumnError(status, text) {
+  return status === 400 && /category/.test(text || '');
+}
+
+function _fightCat(match) { return _fyCatOf(match); }
+
+function _fightCatBadge(match) {
+  const c = _fightCat(match);
+  const cls = c === 'プチスパー' ? 'cat-spar' : 'cat-event';
+  return `<span class="fight-cat-badge ${cls}">${escHtml(c)}</span>`;
+}
+
 function addFighterRow(fighterId, opponent) {
   fighterRowCount++;
   const idx = fighterRowCount;
@@ -5250,7 +5289,21 @@ async function initFightsFromDB() {
 const FY_WIN  = ['KO勝ち', '判定勝ち'];
 const FY_LOSE = ['KO負け', '判定負け'];
 
-let fyYear = 'all';   // 選択中のタブ。'all' か西暦4桁
+let fyYear = 'all';   // 選択中の年タブ。'all' か西暦4桁
+let fyCat  = 'all';   // 選択中の種別タブ。'all' / '大会' / 'プチスパー'
+
+const FY_CATS = ['大会', 'プチスパー'];
+
+// 種別。未設定・未知の値はすべて「大会」として扱う。
+function _fyCatOf(m) {
+  const c = ((m && m.category) || '大会').trim();
+  return FY_CATS.includes(c) ? c : '大会';
+}
+
+function _fyFilterByCat(matches) {
+  if (fyCat === 'all') return matches || [];
+  return (matches || []).filter(m => _fyCatOf(m) === fyCat);
+}
 
 function _fyBlank(year) {
   return { year, events: new Set(), allEvents: new Set(), bouts: 0,
@@ -5311,7 +5364,7 @@ function _fySummaryHtml(Y, label) {
         <span class="fy-w">${Y.win}<span class="fy-unit">勝</span></span>
         <span class="fy-l">${Y.lose}<span class="fy-unit">敗</span></span>
         <span class="fy-d">${Y.draw}<span class="fy-unit">分</span></span></div>
-      <div class="fy-sub">${label}　｜　大会 ${Y.events.size}件　｜　出場選手 ${Y.players.size}名</div>
+      <div class="fy-sub">${label}　｜　試合 ${Y.events.size}件　｜　出場選手 ${Y.players.size}名</div>
       <div class="fy-bar">
         <span class="fy-bw" style="width:${pct(Y.win)}%"></span>
         <span class="fy-bl" style="width:${pct(Y.lose)}%"></span>
@@ -5321,7 +5374,7 @@ function _fySummaryHtml(Y, label) {
         <div class="fy-metric"><div class="fy-metric-label">勝率</div><div class="fy-metric-val">${_fyRate(Y.win, Y.bouts)}</div></div>
         <div class="fy-metric"><div class="fy-metric-label">KO勝ち</div><div class="fy-metric-val">${Y.koWin}</div></div>
         <div class="fy-metric"><div class="fy-metric-label">KO率</div><div class="fy-metric-val">${_fyRate(Y.koWin, Y.win)}</div></div>
-        <div class="fy-metric"><div class="fy-metric-label">大会数</div><div class="fy-metric-val">${Y.events.size}</div></div>
+        <div class="fy-metric"><div class="fy-metric-label">試合数</div><div class="fy-metric-val">${Y.events.size}</div></div>
       </div>
     </div>`;
 }
@@ -5336,15 +5389,39 @@ function _fyTabsHtml(years, onclickName) {
   }).join('');
 }
 
+// 種別タブ。括弧内は試合の件数。
+function _fyCatTabsHtml(matches, onclickName) {
+  const counts = { all: 0, '大会': 0, 'プチスパー': 0 };
+  (matches || []).forEach(m => { counts.all++; counts[_fyCatOf(m)]++; });
+  const tab = (k, text) => `<button class="fy-tab${fyCat === k ? ' active' : ''}" onclick="${onclickName}('${k}')">${text}<span class="fy-tab-cnt">(${counts[k]})</span></button>`;
+  return tab('all', 'すべて') + FY_CATS.map(c => tab(c, c)).join('');
+}
+
 function _fyLabel(key) { return key === 'all' ? '全期間' : key + '年'; }
 
 // 選手別の内訳（管理画面のみ）。勝ち数の多い順。
+// 開閉状態は端末に覚えさせる（人数が多いと一覧が長くなるため既定は閉じる）
+let fyPlayersOpen = localStorage.getItem('fy_players_open') === '1';
+
+function fyTogglePlayers() {
+  fyPlayersOpen = !fyPlayersOpen;
+  localStorage.setItem('fy_players_open', fyPlayersOpen ? '1' : '0');
+  renderFightYearStats();
+}
+
 function _fyPlayersHtml(Y) {
   if (!Y || Y.players.size === 0) return '';
   const rows = [...Y.players.values()].sort((a, b) =>
     b.win - a.win || (b.win / b.bouts) - (a.win / a.bouts) || b.bouts - a.bouts || a.name.localeCompare(b.name, 'ja'));
   return `
+    <div class="fy-note"><i class="fas fa-lock"></i><span>選手別の成績は管理画面だけの表示です。会員画面には出ません。</span></div>
     <div class="fy-players">
+      <div class="fy-pt" onclick="fyTogglePlayers()">
+        <span class="fy-pt-label"><i class="fas fa-users"></i>選手別の成績</span>
+        <span class="fy-pt-cnt">${rows.length}名</span>
+        <i class="fas fa-chevron-down fy-pt-chev${fyPlayersOpen ? ' open' : ''}"></i>
+      </div>
+      <div class="fy-pbody"${fyPlayersOpen ? '' : ' style="display:none;"'}>
       <div class="fy-ph">
         <span class="fy-c-rank"></span>
         <span class="fy-c-name">選手</span>
@@ -5364,6 +5441,7 @@ function _fyPlayersHtml(Y) {
         <span class="fy-c-num">${p.draw}</span>
         <span class="fy-c-rate">${_fyRate(p.win, p.bouts)}</span>
       </div>`).join('')}
+      </div>
     </div>`;
 }
 
@@ -5372,13 +5450,20 @@ function fySelectYear(key) {
   renderFightYearStats();
 }
 
+function fySelectCat(key) {
+  fyCat = key;
+  renderFightYearStats();
+}
+
 function renderFightYearStats() {
+  const catEl  = document.getElementById('fight-cat-tabs');
   const tabsEl = document.getElementById('fight-year-tabs');
   const sumEl  = document.getElementById('fight-year-summary');
   const plEl   = document.getElementById('fight-year-players');
   if (!tabsEl || !sumEl || !plEl) return;
 
-  const years = _fyAggregate(allFights);
+  if (catEl) catEl.innerHTML = _fyCatTabsHtml(allFights, 'fySelectCat');
+  const years = _fyAggregate(_fyFilterByCat(allFights));
   if (!years.has(fyYear)) fyYear = 'all';
   tabsEl.innerHTML = _fyTabsHtml(years, 'fySelectYear');
   const Y = years.get(fyYear);
@@ -5437,6 +5522,7 @@ function renderFights() {
           <div class="fight-row-content">
             <div class="fight-row-line1">${escHtml(match.title || '')}<i class="fas fa-chevron-down fight-chevron" id="fight-chev-${match.id}" style="margin-left:6px;"></i></div>
             <div class="fight-row-line2">
+              ${_fightCatBadge(match)}
               <span class="fight-date">${dateStr}</span>
               ${summaryBadge}
               ${match.mvp_name ? `<span class="fight-mvp-badge"><i class="fas fa-crown"></i>MVP ${escHtml(match.mvp_name)}</span>` : ''}
@@ -5881,6 +5967,7 @@ async function saveFight() {
 
   const mvpName   = (document.getElementById('fight-mvp')?.value || '').trim();
   const mvpReason = (document.getElementById('fight-mvp-reason')?.value || '').trim();
+  const category  = document.getElementById('fight-category')?.value || FIGHT_CAT_DEFAULT;
 
   const token = _getAccessToken();
   const _postMatch = body => fetch(`${SUPABASE_URL}/rest/v1/matches`, {
@@ -5888,7 +5975,11 @@ async function saveFight() {
     headers: { 'apikey': SUPABASE_ANON, 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
     body: JSON.stringify(body)
   });
-  let matchRes = await _postMatch({ title, match_date: date, mvp_name: mvpName || null, mvp_reason: mvpReason || null });
+  const _base = { title, match_date: date, mvp_name: mvpName || null, mvp_reason: mvpReason || null };
+  let matchRes = await _postMatch({ ..._base, category });
+  if (!matchRes.ok && _isCategoryColumnError(matchRes.status, await matchRes.clone().text())) {
+    matchRes = await _postMatch(_base);                      // 種別列が未追加の環境では種別なしで登録
+  }
   if (!matchRes.ok && _isMvpColumnError(matchRes.status, await matchRes.clone().text())) {
     matchRes = await _postMatch({ title, match_date: date }); // MVP列が未追加の環境では従来どおり登録
   }
@@ -5909,6 +6000,8 @@ async function saveFight() {
 
   document.getElementById('fight-title').value = '';
   document.getElementById('fight-date').value = '';
+  const _catEl = document.getElementById('fight-category');
+  if (_catEl) _catEl.value = FIGHT_CAT_DEFAULT;
   const _mvpEl = document.getElementById('fight-mvp');
   if (_mvpEl) _mvpEl.value = '';
   const _mvpRe = document.getElementById('fight-mvp-reason');
@@ -6079,11 +6172,17 @@ async function openFightEditModal(matchId) {
   if (allMembers.length === 0) {
     const token = _getAccessToken();
     const r = await fetch(`${SUPABASE_URL}/rest/v1/profiles?select=id,name,status&order=name.asc`, { headers: { 'apikey': SUPABASE_ANON, 'Authorization': `Bearer ${token}` } });
-    if (r.ok) allMembers = await r.json();
+    // allMembers は const の配列。代入するとエラーになるので中身を足す。
+    if (r.ok) {
+      const rows = await r.json();
+      rows.forEach(p => { if (!allMembers.find(m => m.id === p.id)) allMembers.push(p); });
+    }
   }
   document.getElementById('fight-edit-match-id').value = matchId;
   document.getElementById('fight-edit-title').value = match.title || '';
   document.getElementById('fight-edit-date').value = match.match_date || '';
+  const _editCat = document.getElementById('fight-edit-category');
+  if (_editCat) _editCat.value = _fightCat(match);
   _editFighterCount = 0;
   const wrap = document.getElementById('fight-edit-fighter-rows');
   wrap.innerHTML = '';
@@ -6129,11 +6228,19 @@ async function saveFightEdit() {
     headers: { 'apikey': SUPABASE_ANON, 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
     body: JSON.stringify(body)
   });
-  let mRes = await _patchMatch({ title, match_date: date, mvp_name: mvpName || null, mvp_reason: mvpReason || null });
+  const category  = document.getElementById('fight-edit-category')?.value || FIGHT_CAT_DEFAULT;
+  const _base = { title, match_date: date, mvp_name: mvpName || null, mvp_reason: mvpReason || null };
+  let mRes = await _patchMatch({ ..._base, category });
+  let catSaved = mRes.ok;
+  if (!mRes.ok && _isCategoryColumnError(mRes.status, await mRes.clone().text())) {
+    mRes = await _patchMatch(_base);                      // 種別列が未追加の環境では種別なしで更新
+    catSaved = false;
+  }
   let mvpSaved = mRes.ok;
   if (!mRes.ok && _isMvpColumnError(mRes.status, await mRes.clone().text())) {
     mRes = await _patchMatch({ title, match_date: date }); // MVP列が未追加の環境では従来どおり更新
     mvpSaved = false;
+    catSaved = false;
   }
   if (!mRes.ok) { alert('試合情報の更新に失敗しました'); return; }
 
@@ -6899,9 +7006,13 @@ function msCloseBkSuccess() {
       <label class="form-label">試合タイトル <span style="color:var(--danger);">*</span></label>
       <input class="form-ctrl" type="text" id="fight-edit-title" placeholder="例：〇〇大会" maxlength="100">
     </div>
-    <div class="form-group" style="margin-bottom:16px;">
+    <div class="form-group" style="margin-bottom:12px;">
       <label class="form-label">試合日 <span style="color:var(--danger);">*</span></label>
       <input class="form-ctrl" type="date" id="fight-edit-date">
+    </div>
+    <div class="form-group" style="margin-bottom:16px;">
+      <label class="form-label">種別 <span style="color:var(--danger);">*</span></label>
+      <select class="form-ctrl" id="fight-edit-category"><option>大会</option><option>プチスパー</option></select>
     </div>
     <div style="font-size:0.75rem;font-weight:700;color:var(--primary);letter-spacing:0.5px;margin-bottom:8px;">出場選手</div>
     <div id="fight-edit-fighter-rows" style="display:flex;flex-direction:column;gap:0;"></div>
