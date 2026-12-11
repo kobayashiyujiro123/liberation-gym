@@ -781,6 +781,48 @@
     .result-draw .fight-result-text { color: var(--warning); }
     .fight-fighter-name-wrap { display: flex; align-items: center; }
   
+    /* ===== 年別 総合成績 ===== */
+    .fy-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .fy-tab { background: #fff; border: 1.5px solid var(--border); border-radius: 20px; padding: 6px 15px; font-family: 'Noto Sans JP', sans-serif; font-size: 0.82rem; font-weight: 600; color: var(--text-light); cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; }
+    .fy-tab:hover { border-color: var(--primary); color: var(--primary-dark); }
+    .fy-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .fy-tab .fy-tab-cnt { font-size: 0.72rem; opacity: 0.75; margin-left: 4px; }
+    .fy-card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+    .fy-record { font-family: 'Oswald', sans-serif; font-size: 1.9rem; font-weight: 600; color: var(--text); line-height: 1.1; letter-spacing: 0.02em; }
+    .fy-record .fy-w { color: var(--success); }
+    .fy-record .fy-l { color: var(--danger); }
+    .fy-record .fy-d { color: var(--warning); }
+    .fy-record .fy-unit { font-family: 'Noto Sans JP', sans-serif; font-size: 0.95rem; font-weight: 700; margin-left: 1px; }
+    .fy-sub { font-size: 0.8rem; color: var(--text-light); margin-top: 7px; }
+    .fy-metrics { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .fy-metric { flex: 1 1 100px; background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+    .fy-metric-label { font-size: 0.72rem; color: var(--text-light); margin-bottom: 3px; }
+    .fy-metric-val { font-family: 'Oswald', sans-serif; font-size: 1.25rem; font-weight: 600; color: var(--text); line-height: 1; }
+    .fy-bar { display: flex; height: 7px; border-radius: 4px; overflow: hidden; margin-top: 14px; background: #eee; }
+    .fy-bar span { display: block; height: 100%; }
+    .fy-bar .fy-bw { background: var(--success); }
+    .fy-bar .fy-bl { background: var(--danger); }
+    .fy-bar .fy-bd { background: var(--warning); }
+    .fy-empty { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 32px 20px; text-align: center; color: var(--text-light); font-size: 0.86rem; margin-bottom: 16px; }
+    /* 選手別 */
+    .fy-players { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 28px; }
+    .fy-ph { display: flex; align-items: center; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--border); font-size: 0.74rem; color: var(--text-light); font-weight: 700; }
+    .fy-pr { display: flex; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--border); font-size: 0.86rem; }
+    .fy-pr:last-child { border-bottom: none; }
+    .fy-pr:hover { background: #fafafa; }
+    .fy-c-rank { width: 34px; flex-shrink: 0; font-family: 'Oswald', sans-serif; font-weight: 600; color: var(--text-light); }
+    .fy-c-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fy-c-num { width: 52px; flex-shrink: 0; text-align: right; font-family: 'Oswald', sans-serif; font-size: 0.95rem; }
+    .fy-c-rate { width: 62px; flex-shrink: 0; text-align: right; font-family: 'Oswald', sans-serif; font-size: 0.95rem; }
+    .fy-ph .fy-c-num, .fy-ph .fy-c-rate { font-family: 'Noto Sans JP', sans-serif; font-size: 0.74rem; }
+    .fy-ko { font-size: 0.68rem; color: var(--text-light); margin-left: 2px; }
+    @media (max-width: 600px) {
+      .fy-record { font-size: 1.5rem; }
+      .fy-c-num { width: 42px; }
+      .fy-c-rate { width: 52px; }
+      .fy-pr, .fy-ph { padding-left: 11px; padding-right: 11px; }
+    }
+
     /* ===== iOS Safari の自動ズーム対策 =====
        文字サイズが16px未満の入力欄にカーソルを置くと、iOS Safari は画面を
        自動で拡大する。スマホ幅では入力欄の文字サイズを16pxに揃えて防ぐ。
@@ -1523,6 +1565,12 @@
     <!-- FIGHTS -->
     <div class="view" id="view-fights">
       <div class="mem-detail-breadcrumb"><span onclick="show('dashboard')" class="mem-breadcrumb-link"><i class="fas fa-chevron-left"></i> トップページに戻る</span></div>
+
+      <!-- 年別 総合成績 -->
+      <div class="fight-section-title"><i class="fas fa-chart-simple" style="margin-right:6px;"></i>年別 総合成績</div>
+      <div class="fy-tabs" id="fight-year-tabs"></div>
+      <div id="fight-year-summary"></div>
+      <div id="fight-year-players"></div>
 
       <!-- 試合一覧 -->
       <div class="fight-section-title"><i class="fas fa-list" style="margin-right:6px;"></i>登録済み試合</div>
@@ -5197,7 +5245,149 @@ async function initFightsFromDB() {
   renderFights();
 }
 
+// ===== 年別 総合成績 =====
+// 勝敗の判定に使う文字列。DBには日本語がそのまま入っている。
+const FY_WIN  = ['KO勝ち', '判定勝ち'];
+const FY_LOSE = ['KO負け', '判定負け'];
+
+let fyYear = 'all';   // 選択中のタブ。'all' か西暦4桁
+
+function _fyBlank(year) {
+  return { year, events: new Set(), allEvents: new Set(), bouts: 0,
+           win: 0, koWin: 0, lose: 0, draw: 0, players: new Map() };
+}
+
+// 1試合分を集計対象に足し込む。結果が未入力の出場は戦績に数えない。
+function _fyAddMatch(Y, m) {
+  Y.allEvents.add(m.id);
+  (m.match_fighters || []).forEach(f => {
+    if (!f.result) return;
+    Y.events.add(m.id);
+    Y.bouts++;
+    const name = (f.fighter_name || '').trim() || '—';
+    if (!Y.players.has(name)) Y.players.set(name, { name, bouts: 0, win: 0, koWin: 0, lose: 0, draw: 0 });
+    const P = Y.players.get(name);
+    P.bouts++;
+    if (FY_WIN.includes(f.result)) {
+      Y.win++; P.win++;
+      if (f.result === 'KO勝ち') { Y.koWin++; P.koWin++; }
+    } else if (FY_LOSE.includes(f.result)) {
+      Y.lose++; P.lose++;
+    } else {
+      Y.draw++; P.draw++;
+    }
+  });
+}
+
+// 年 -> 集計 の Map を返す。'all' は全期間の合計。
+function _fyAggregate(matches) {
+  const years = new Map();
+  const all = _fyBlank('all');
+  (matches || []).forEach(m => {
+    const y = (m.match_date || '').slice(0, 4);
+    if (!/^[0-9]{4}$/.test(y)) return;   // 日付が無い試合は年が決まらないので除外
+    if (!years.has(y)) years.set(y, _fyBlank(y));
+    _fyAddMatch(years.get(y), m);
+    _fyAddMatch(all, m);
+  });
+  years.set('all', all);
+  return years;
+}
+
+function _fyRate(n, d) { return d > 0 ? (Math.round(n / d * 1000) / 10).toFixed(1) + '%' : '—'; }
+
+// 成績カードのHTML。選手別は呼び出し側で足す。
+function _fySummaryHtml(Y, label) {
+  if (!Y || Y.bouts === 0) {
+    const n = Y ? Y.allEvents.size : 0;
+    return '<div class="fy-empty">' + (n
+      ? label + 'は試合が' + n + '件ありますが、結果がまだ入力されていません。'
+      : label + 'の試合はまだ登録されていません。') + '</div>';
+  }
+  const pct = v => Y.bouts > 0 ? (v / Y.bouts * 100) : 0;
+  return `
+    <div class="fy-card">
+      <div class="fy-record">${Y.bouts}<span class="fy-unit">戦</span>
+        <span class="fy-w">${Y.win}<span class="fy-unit">勝</span></span>
+        <span class="fy-l">${Y.lose}<span class="fy-unit">敗</span></span>
+        <span class="fy-d">${Y.draw}<span class="fy-unit">分</span></span></div>
+      <div class="fy-sub">${label}　｜　大会 ${Y.events.size}件　｜　出場選手 ${Y.players.size}名</div>
+      <div class="fy-bar">
+        <span class="fy-bw" style="width:${pct(Y.win)}%"></span>
+        <span class="fy-bl" style="width:${pct(Y.lose)}%"></span>
+        <span class="fy-bd" style="width:${pct(Y.draw)}%"></span>
+      </div>
+      <div class="fy-metrics">
+        <div class="fy-metric"><div class="fy-metric-label">勝率</div><div class="fy-metric-val">${_fyRate(Y.win, Y.bouts)}</div></div>
+        <div class="fy-metric"><div class="fy-metric-label">KO勝ち</div><div class="fy-metric-val">${Y.koWin}</div></div>
+        <div class="fy-metric"><div class="fy-metric-label">KO率</div><div class="fy-metric-val">${_fyRate(Y.koWin, Y.win)}</div></div>
+        <div class="fy-metric"><div class="fy-metric-label">大会数</div><div class="fy-metric-val">${Y.events.size}</div></div>
+      </div>
+    </div>`;
+}
+
+// タブ。年の新しい順に並べ、最後に「全期間」を先頭へ置く。
+function _fyTabsHtml(years, onclickName) {
+  const list = [...years.keys()].filter(k => k !== 'all').sort().reverse();
+  const tab = (k, text) => `<button class="fy-tab${fyYear === k ? ' active' : ''}" onclick="${onclickName}('${k}')">${text}</button>`;
+  return tab('all', '全期間') + list.map(y => {
+    const Y = years.get(y);
+    return tab(y, `${y}年<span class="fy-tab-cnt">(${Y.bouts})</span>`);
+  }).join('');
+}
+
+function _fyLabel(key) { return key === 'all' ? '全期間' : key + '年'; }
+
+// 選手別の内訳（管理画面のみ）。勝ち数の多い順。
+function _fyPlayersHtml(Y) {
+  if (!Y || Y.players.size === 0) return '';
+  const rows = [...Y.players.values()].sort((a, b) =>
+    b.win - a.win || (b.win / b.bouts) - (a.win / a.bouts) || b.bouts - a.bouts || a.name.localeCompare(b.name, 'ja'));
+  return `
+    <div class="fy-players">
+      <div class="fy-ph">
+        <span class="fy-c-rank"></span>
+        <span class="fy-c-name">選手</span>
+        <span class="fy-c-num">戦</span>
+        <span class="fy-c-num">勝</span>
+        <span class="fy-c-num">敗</span>
+        <span class="fy-c-num">分</span>
+        <span class="fy-c-rate">勝率</span>
+      </div>
+      ${rows.map((p, i) => `
+      <div class="fy-pr">
+        <span class="fy-c-rank">${i + 1}</span>
+        <span class="fy-c-name">${escHtml(p.name)}</span>
+        <span class="fy-c-num">${p.bouts}</span>
+        <span class="fy-c-num">${p.win}${p.koWin ? `<span class="fy-ko">(${p.koWin}KO)</span>` : ''}</span>
+        <span class="fy-c-num">${p.lose}</span>
+        <span class="fy-c-num">${p.draw}</span>
+        <span class="fy-c-rate">${_fyRate(p.win, p.bouts)}</span>
+      </div>`).join('')}
+    </div>`;
+}
+
+function fySelectYear(key) {
+  fyYear = key;
+  renderFightYearStats();
+}
+
+function renderFightYearStats() {
+  const tabsEl = document.getElementById('fight-year-tabs');
+  const sumEl  = document.getElementById('fight-year-summary');
+  const plEl   = document.getElementById('fight-year-players');
+  if (!tabsEl || !sumEl || !plEl) return;
+
+  const years = _fyAggregate(allFights);
+  if (!years.has(fyYear)) fyYear = 'all';
+  tabsEl.innerHTML = _fyTabsHtml(years, 'fySelectYear');
+  const Y = years.get(fyYear);
+  sumEl.innerHTML = _fySummaryHtml(Y, _fyLabel(fyYear));
+  plEl.innerHTML  = _fyPlayersHtml(Y);
+}
+
 function renderFights() {
+  renderFightYearStats();
   const el = document.getElementById('fight-list');
   if (!allFights.length) {
     el.innerHTML = '<div class="fight-empty"><i class="fas fa-trophy" style="font-size:1.6rem;opacity:0.25;display:block;margin-bottom:10px;"></i>試合がまだ登録されていません</div>';
@@ -5768,6 +5958,7 @@ async function updateFightResult(fighterId, result) {
     if ((m.match_fighters||[]).some(f => f.id === fighterId)) { matchId = m.id; break; }
   }
   if (matchId) _updateMatchSummaryBadge(matchId);
+  renderFightYearStats();
 }
 
 function _calcMatchBadge(fighters) {
