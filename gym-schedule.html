@@ -735,6 +735,12 @@
     .fight-result-modal-row:last-child { border-bottom: none; }
     .fight-result-modal-name { font-weight: 700; font-size: 0.92rem; margin-bottom: 4px; }
     .fight-section-title { font-size: 0.72rem; font-weight: 700; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+    /* 新規試合フォームの2列。日付入力は最低幅を持つので min-width:0 で列からはみ出さないようにする */
+    .fight-form-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; margin-bottom: 16px; }
+    .fight-form-grid > .form-group { min-width: 0; }
+    .fight-form-grid .form-ctrl { max-width: 100%; }
+    .fight-form-grid .form-ctrl[type="date"] { min-width: 0; }
+    @media (max-width: 600px) { .fight-form-grid { grid-template-columns: 1fr; gap: 12px; } }
     @media (max-width: 700px) { #view-fights { padding-bottom: 80px; } }
     /* 試合カード並び替えハンドル */
     .fight-card-drag-handle { cursor: grab; color: #ccc; padding: 6px 8px 6px 0; flex-shrink: 0; font-size: 1rem; transition: color 0.15s; touch-action: none; user-select: none; }
@@ -1598,7 +1604,7 @@
       <!-- 新規登録フォーム -->
       <div class="fight-new-form" id="fight-new-form">
         <div class="fight-section-title"><i class="fas fa-plus" style="margin-right:6px;"></i>新規試合を登録</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;">
+        <div class="fight-form-grid">
           <div class="form-group" style="grid-column:1/-1;">
             <label class="form-label">タイトル <span style="color:var(--danger);">*</span></label>
             <input class="form-ctrl" id="fight-title" type="text" placeholder="例：〇〇大会 第△戦" maxlength="80" />
