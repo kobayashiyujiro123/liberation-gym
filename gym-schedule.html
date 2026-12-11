@@ -5163,6 +5163,15 @@ function _isMvpColumnError(status, text) {
 const FIGHT_CATEGORIES = ['大会', 'プチスパー'];
 const FIGHT_CAT_DEFAULT = '大会';
 
+// 種別列が無い環境では保存できない。黙って落とさず1度だけ知らせる。
+let _catWarned = false;
+function _warnCategoryNotSaved() {
+  if (_catWarned) return;
+  _catWarned = true;
+  alert('種別は保存されませんでした。\n\nデータベースに種別の列がまだありません。'
+      + '\nsupabase/match_category.sql を Supabase の SQL Editor で実行してください。');
+}
+
 function _isCategoryColumnError(status, text) {
   return status === 400 && /category/.test(text || '');
 }
@@ -5979,6 +5988,7 @@ async function saveFight() {
   let matchRes = await _postMatch({ ..._base, category });
   if (!matchRes.ok && _isCategoryColumnError(matchRes.status, await matchRes.clone().text())) {
     matchRes = await _postMatch(_base);                      // 種別列が未追加の環境では種別なしで登録
+    if (matchRes.ok) _warnCategoryNotSaved();
   }
   if (!matchRes.ok && _isMvpColumnError(matchRes.status, await matchRes.clone().text())) {
     matchRes = await _postMatch({ title, match_date: date }); // MVP列が未追加の環境では従来どおり登録
@@ -6283,6 +6293,7 @@ async function saveFightEdit() {
     match.title = title;
     match.match_date = date;
     if (mvpSaved) { match.mvp_name = mvpName || null; match.mvp_reason = mvpReason || null; }
+    if (catSaved) match.category = category;   // バッジと集計に即反映させる
     // 既存選手のresultを引き継ぐ
     updatedFighters.forEach(uf => {
       const old = (match.match_fighters || []).find(f => f.id === uf.id);
@@ -6293,6 +6304,7 @@ async function saveFightEdit() {
 
   closeFightEditModal();
   renderFights();
+  if (!catSaved) _warnCategoryNotSaved();
 }
 
 async function deleteFight(matchId) {
