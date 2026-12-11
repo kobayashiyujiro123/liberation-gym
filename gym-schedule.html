@@ -5299,7 +5299,7 @@ const FY_WIN  = ['KO勝ち', '判定勝ち'];
 const FY_LOSE = ['KO負け', '判定負け'];
 
 let fyYear = 'all';   // 選択中の年タブ。'all' か西暦4桁
-let fyCat  = 'all';   // 選択中の種別タブ。'all' / '大会' / 'プチスパー'
+let fyCat  = '大会';  // 選択中の種別タブ。'大会' / 'プチスパー' / 'all'（すべて）
 
 const FY_CATS = ['大会', 'プチスパー'];
 
@@ -5403,7 +5403,7 @@ function _fyCatTabsHtml(matches, onclickName) {
   const counts = { all: 0, '大会': 0, 'プチスパー': 0 };
   (matches || []).forEach(m => { counts.all++; counts[_fyCatOf(m)]++; });
   const tab = (k, text) => `<button class="fy-tab${fyCat === k ? ' active' : ''}" onclick="${onclickName}('${k}')">${text}<span class="fy-tab-cnt">(${counts[k]})</span></button>`;
-  return tab('all', 'すべて') + FY_CATS.map(c => tab(c, c)).join('');
+  return FY_CATS.map(c => tab(c, c)).join('') + tab('all', 'すべて');
 }
 
 function _fyLabel(key) { return key === 'all' ? '全期間' : key + '年'; }
